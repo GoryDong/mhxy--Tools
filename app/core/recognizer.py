@@ -11,14 +11,14 @@
 """
 
 from dataclasses import dataclass
-from pathlib import Path
 
 import cv2
 import numpy as np
 
+from app.paths import ASSETS_DIR
 from .maps import MAPS, match_map
 
-TEMPLATES_DIR = Path(__file__).resolve().parents[2] / "assets" / "templates"
+TEMPLATES_DIR = ASSETS_DIR / "templates"
 
 # 多尺度缩放档位（适配不同分辨率/DPI）
 DEFAULT_SCALES = [9.5, 9.0, 8.5, 8.0, 7.5, 7.0, 6.5, 6.0, 5.5, 5.0, 4.5, 4.0]
@@ -42,9 +42,11 @@ class TaskbarRecognizer:
 
     @staticmethod
     def _load_templates():
+        """用 np.fromfile + imdecode 读取，兼容 Windows 中文用户名路径"""
         templates = {}
         for p in TEMPLATES_DIR.glob("*.png"):
-            img = cv2.imread(str(p), cv2.IMREAD_GRAYSCALE)
+            data = np.fromfile(str(p), dtype=np.uint8)
+            img = cv2.imdecode(data, cv2.IMREAD_GRAYSCALE)
             if img is not None:
                 templates[p.stem] = img
         return templates

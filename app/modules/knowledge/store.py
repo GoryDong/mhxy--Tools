@@ -2,10 +2,11 @@
 
 import json
 import re
-from pathlib import Path
 
-DATA_DIR = Path(__file__).resolve().parents[3] / "data"
-BUILTIN_PATH = DATA_DIR / "knowledge.json"
+from app.paths import DATA_DIR, resource_root
+
+BUILTIN_PATH = resource_root() / "data" / "knowledge.json"
+SKILLS_PATH = resource_root() / "data" / "knowledge_skills.json"
 CUSTOM_PATH = DATA_DIR / "knowledge_custom.json"
 
 
@@ -26,8 +27,10 @@ class KnowledgeStore:
 
     def load(self):
         self.entries = []
-        if BUILTIN_PATH.exists():
-            raw = json.loads(BUILTIN_PATH.read_text(encoding="utf-8"))
+        for path in (BUILTIN_PATH, SKILLS_PATH):
+            if not path.exists():
+                continue
+            raw = json.loads(path.read_text(encoding="utf-8"))
             for d in raw.get("entries", []):
                 self.entries.append(Entry(d["cat"], d["title"], d["body"]))
         if CUSTOM_PATH.exists():

@@ -9,6 +9,7 @@ venv/
 build/
 dist/
 *.spec
+!mhxy-toolbox.spec
 
 # 运行时生成的用户数据（保留内置 knowledge.json）
 data/config.json
@@ -21,3 +22,6 @@ data/knowledge_custom.json
 *.swp
 .DS_Store
 Thumbs.db
+
+# 临时抓取/下载的数据与第三方仓库副本（不提交）
+tmp/

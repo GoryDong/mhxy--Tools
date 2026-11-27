@@ -2,10 +2,10 @@
 
 import numpy as np
 from PIL import Image
-from PySide6.QtCore import Qt, QRect
+from PySide6.QtCore import Qt, QRect, QTimer, Signal
 from PySide6.QtGui import QPixmap, QImage
 from PySide6.QtWidgets import (
-    QWidget, QVBoxLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton,
+    QApplication, QWidget, QVBoxLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton,
     QComboBox, QCheckBox, QGroupBox, QMessageBox, QScrollArea,
 )
 
@@ -47,6 +47,12 @@ class RegionSelectWidget(QWidget):
             self.region = (self._rubber.x(), self._rubber.y(), self._rubber.width(), self._rubber.height())
         self.close()
 
+    def keyPressEvent(self, e):
+        """Esc 取消框选"""
+        if e.key() == Qt.Key.Key_Escape:
+            self.region = None
+            self.close()
+
     def paintEvent(self, e):
         if self._rubber:
             from PySide6.QtGui import QPainter, QColor
@@ -57,12 +63,15 @@ class RegionSelectWidget(QWidget):
 
 
 class XiaoguiPage(QWidget):
+    ocrRequested = Signal()   # keyboard 库后台线程 -> GUI 线程安全转发
+
     def __init__(self, status_cb=None):
         super().__init__()
         self.status_cb = status_cb
         self._pixmap = None
         self.recognizer = TaskbarRecognizer()
         self._build_ui()
+        self.ocrRequested.connect(self._run_ocr)
 
     def _build_ui(self):
         layout = QVBoxLayout(self)
@@ -146,23 +155,62 @@ class XiaoguiPage(QWidget):
     def _select_region(self):
         self._selector = RegionSelectWidget()
         self._selector.start()
-        self._selector.destroyed.connect(self._on_region_done)
-        # 轮询等待选择完成
-        from PySide6.QtCore import QTimer
         self._timer = QTimer(self)
         self._timer.timeout.connect(self._check_region)
-        self._timer.start(200)
+        self._timer.start(150)
 
     def _check_region(self):
         sel = getattr(self, "_selector", None)
-        if sel and not sel.isVisible() and sel.region:
+        if sel is None:
+            self._timer.stop()
+            return
+        if not sel.isVisible():
+            self._timer.stop()
             region = sel.region
+            sel.deleteLater()
+            self._selector = None
+            if not region:
+                if self.status_cb:
+                    self.status_cb("已取消框选")
+                return
+            region = self._to_physical(region)  # Windows DPI 缩放 > 100% 时必须换算
             CONFIG.set("capture_region", list(region))
             self.lbl_region.setText(f"截图范围：({region[0]}, {region[1]}) {region[2]}×{region[3]}")
-            self._timer.stop()
+            if self.status_cb:
+                self.status_cb("截图范围已保存（已按屏幕缩放换算为物理像素）")
 
-    def _on_region_done(self):
-        pass
+    def _screen_monitors(self):
+        """收集每个屏幕的逻辑几何 / DPR / mss 物理原点，用于 DPI 换算"""
+        from mss import mss
+        with mss() as sct:
+            phys = [dict(m) for m in sct.monitors[1:]]
+        info, used = [], set()
+        for scr in QApplication.screens():
+            g = scr.geometry()
+            dpr = scr.devicePixelRatio() or 1.0
+            best_i, best_score = None, None
+            for i, m in enumerate(phys):
+                if i in used:
+                    continue
+                score = abs(m["width"] - g.width() * dpr) + abs(m["height"] - g.height() * dpr)
+                if best_score is None or score < best_score:
+                    best_i, best_score = i, score
+            if best_i is None and phys:
+                best_i = min(range(len(phys)),
+                             key=lambda i: abs(phys[i]["width"] - g.width() * dpr))
+            if best_i is None:
+                continue
+            used.add(best_i)
+            m = phys[best_i]
+            info.append((g.x(), g.y(), g.width(), g.height(), dpr, m["left"], m["top"]))
+        return info
+
+    def _to_physical(self, region):
+        from app.core.capture import logical_to_physical_region
+        try:
+            return logical_to_physical_region(tuple(region), self._screen_monitors())
+        except Exception:
+            return tuple(int(v) for v in region)
 
     def _run_ocr(self):
         region = CONFIG.get("capture_region")

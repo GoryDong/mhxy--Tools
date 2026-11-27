@@ -7,6 +7,7 @@
 """
 
 from dataclasses import dataclass, field
+import os
 from PIL import Image, ImageDraw, ImageFont
 
 from app.core.maps import MapInfo, game_to_pixel, box_pixel_radius
@@ -52,6 +53,25 @@ def _remove(lst, values):
 QUADRANT_LABELS = {1: "右上", 2: "左上", 3: "左下", 4: "右下"}
 
 
+def _load_font(size: int = 16):
+    """中文字体：优先 Windows 系统字体，兼顾 macOS / Linux"""
+    candidates = [
+        r"C:\Windows\Fonts\msyh.ttc",     # 微软雅黑
+        r"C:\Windows\Fonts\simhei.ttf",   # 黑体
+        r"C:\Windows\Fonts\simsun.ttc",   # 宋体
+        "/System/Library/Fonts/PingFang.ttc",
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+        "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
+    ]
+    for f in candidates:
+        if os.path.exists(f):
+            try:
+                return ImageFont.truetype(f, size)
+            except Exception:
+                continue
+    return ImageFont.load_default()
+
+
 def draw_prediction(pred: Prediction, scale: float = 2.0) -> Image.Image:
     """在地图底图上绘制：当前坐标 + ±50 预测框 + 象限高亮"""
     m = pred.map_info
@@ -89,10 +109,7 @@ def draw_prediction(pred: Prediction, scale: float = 2.0) -> Image.Image:
     draw = ImageDraw.Draw(out)
 
     # 文本标注
-    try:
-        font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 16)
-    except Exception:
-        font = ImageFont.load_default()
+    font = _load_font(16)
     label = f"{m.name}  ({pred.x}, {pred.y})   candidate: " + "/".join(QUADRANT_LABELS[q] for q in pred.quadrants)
     draw.text((42, h + 16), label, fill=(235, 235, 240, 255), font=font)
 

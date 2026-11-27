@@ -10,13 +10,21 @@ from app.modules.xiaogui.page import XiaoguiPage
 from app.modules.paohuan.page import PaohuanPage
 from app.modules.calculator.page import CalculatorPage
 from app.modules.knowledge.page import KnowledgePage
+from app.modules.expcalc.page import ExpCalcPage
+from app.modules.ledger.page import LedgerPage
+from app.modules.summon.page import SummonPage
+from app.modules.equip.page import EquipPage
 from app import __version__
 
 NAV_ITEMS = [
     ("🗺  小鬼预测", XiaoguiPage),
     ("📒  跑环记账", PaohuanPage),
+    ("💰  收益记账", LedgerPage),
     ("🧮  工具箱", CalculatorPage),
     ("🔍  知识库", KnowledgePage),
+    ("📈  经验计算", ExpCalcPage),
+    ("🐉  召唤兽", SummonPage),
+    ("⚔️  装备", EquipPage),
 ]
 
 
@@ -26,6 +34,10 @@ class MainWindow(QMainWindow):
         self.setWindowTitle(f"梦幻西游工具箱 v{__version__}")
         self.resize(1150, 760)
         self.setMinimumSize(QSize(960, 640))
+        # 状态栏先建好，避免页面初始化时回调 status_cb 报错
+        self.status = QStatusBar()
+        self.setStatusBar(self.status)
+        self.status.showMessage("就绪")
         self._build_ui()
         self._setup_hotkey()
 
@@ -82,11 +94,6 @@ class MainWindow(QMainWindow):
 
         self._switch(0)
 
-        # 状态栏
-        self.status = QStatusBar()
-        self.setStatusBar(self.status)
-        self.status.showMessage("就绪")
-
     def _switch(self, idx):
         for i, b in enumerate(self.nav_btns):
             b.setChecked(i == idx)
@@ -96,19 +103,21 @@ class MainWindow(QMainWindow):
         self.status.showMessage(msg)
 
     def _setup_hotkey(self):
-        """全局快捷键 Ctrl+A 触发小鬼预测（Windows 下可用；失败不阻塞）"""
-        self._hotkey_ok = False
+        """全局快捷键 Ctrl+A（keyboard 库在后台线程回调，经信号转发保证线程安全）"""
+        self._hotkey = None
         try:
             import keyboard
-            from app.modules.xiaogui.page import XiaoguiPage
             xg = self.stack.widget(0)
-
-            def _on_hotkey():
-                # Qt 里跨线程安全触发
-                from PySide6.QtCore import QTimer
-                QTimer.singleShot(0, xg._run_ocr)
-
-            keyboard.add_hotkey("ctrl+a", _on_hotkey, suppress=False)
-            self._hotkey_ok = True
+            keyboard.add_hotkey("ctrl+a", xg.ocrRequested.emit, suppress=False)
+            self._hotkey = "ctrl+a"
         except Exception:
             self.status.showMessage("快捷键注册失败（不影响手动使用）")
+
+    def closeEvent(self, event):
+        if self._hotkey:
+            try:
+                import keyboard
+                keyboard.remove_hotkey(self._hotkey)
+            except Exception:
+                pass
+        super().closeEvent(event)

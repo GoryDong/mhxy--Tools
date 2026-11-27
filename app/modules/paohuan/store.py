@@ -2,10 +2,11 @@
 
 import json
 from datetime import datetime
-from pathlib import Path
+
+from app.paths import DATA_DIR
 from .models import RunSession
 
-DATA_PATH = Path(__file__).resolve().parents[3] / "data" / "paohuan.json"
+DATA_PATH = DATA_DIR / "paohuan.json"
 
 
 class PaohuanStore:

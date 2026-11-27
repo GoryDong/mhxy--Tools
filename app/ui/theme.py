@@ -61,7 +61,7 @@ QGroupBox {
 QGroupBox::title { subcontrol-origin: margin; left: 12px; padding: 0 6px; }
 
 QStatusBar { background: #1e2026; color: #8b90a0; }
-QTabWidget::pane { border: 1px solid #2a2d35; border-radius: 6px; }
+QTabWidget::pane { border: 1px solid #2a2d35; border-radius: 6px; background: #17181d; }
 QTabBar::tab {
     background: #22242b; color: #9aa0ad; padding: 8px 18px;
     border-top-left-radius: 6px; border-top-right-radius: 6px;

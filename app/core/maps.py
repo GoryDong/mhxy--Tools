@@ -3,8 +3,7 @@
 from dataclasses import dataclass, field
 from pathlib import Path
 
-ASSETS_DIR = Path(__file__).resolve().parents[2] / "assets"
-
+from app.paths import ASSETS_DIR
 
 @dataclass
 class MapInfo:

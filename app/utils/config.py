@@ -1,9 +1,10 @@
 """应用配置：JSON 持久化（截图区域、色盲模式、快捷键等）"""
 
 import json
-from pathlib import Path
 
-CONFIG_PATH = Path(__file__).resolve().parents[2] / "data" / "config.json"
+from app.paths import DATA_DIR
+
+CONFIG_PATH = DATA_DIR / "config.json"
 
 DEFAULTS = {
     "capture_region": None,       # [left, top, width, height]

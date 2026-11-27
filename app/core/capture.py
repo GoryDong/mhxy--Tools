@@ -16,6 +16,21 @@ def capture_screen(region: tuple | None = None) -> Image.Image:
         return Image.frombytes("RGB", shot.size, shot.rgb)
 
 
+def logical_to_physical_region(region: tuple, monitors: list) -> tuple:
+    """Qt 逻辑坐标区域 -> 物理像素区域（Windows DPI 缩放 > 100% 时必须换算）
+
+    monitors: [(log_x, log_y, log_w, log_h, dpr, phys_x, phys_y), ...]
+    """
+    left, top, w, h = region
+    cx, cy = left + w / 2, top + h / 2
+    for lx, ly, lw, lh, dpr, px, py in monitors:
+        if lx <= cx <= lx + lw and ly <= cy <= ly + lh:
+            pl = px + round((left - lx) * dpr)
+            pt = py + round((top - ly) * dpr)
+            return (pl, pt, max(1, round(w * dpr)), max(1, round(h * dpr)))
+    return tuple(int(v) for v in region)
+
+
 def pil_to_cv(image: Image.Image):
     """PIL RGB -> OpenCV BGR"""
     import cv2
